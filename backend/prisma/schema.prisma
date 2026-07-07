@@ -1,0 +1,904 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum SchoolType {
+  PRIMARY
+  SECONDARY
+  HIGH
+  COMBINED
+}
+
+enum SchoolLevel {
+  PRIMARY
+  SECONDARY
+  HIGH
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ParentRelationship {
+  FATHER
+  MOTHER
+  GUARDIAN
+  OTHER
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  TRANSFERRED
+  DROPPED
+  RETAINED
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum TeacherStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum StatusHistoryType {
+  ENROLL
+  TRANSFER_CLASS
+  TRANSFER_SCHOOL_OUT
+  DROP_OUT
+  RETAINED
+  GRADUATED
+  PROMOTED
+}
+
+enum ScoreType {
+  REGULAR
+  MIDTERM
+  FINAL
+  SUBJECT_AVERAGE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT_EXCUSED
+  ABSENT_UNEXCUSED
+  LATE
+}
+
+enum PromotionDecisionType {
+  PROMOTED
+  RETAINED
+  GRADUATED
+}
+
+enum PeriodSession {
+  MORNING
+  AFTERNOON
+}
+
+enum ImportType {
+  STUDENT
+  TEACHER
+  GRADE
+}
+
+enum ImportJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  IMPORT
+  EXPORT
+}
+
+// ─── Platform ────────────────────────────────────────────────────────────────
+
+model School {
+  id        String     @id @default(uuid())
+  code      String     @unique
+  name      String
+  schoolType SchoolType @map("school_type")
+  address   String?
+  phone     String?
+  email     String?
+  logoUrl   String?    @map("logo_url")
+  isActive  Boolean    @default(true) @map("is_active")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  deletedAt DateTime?  @map("deleted_at")
+
+  users                        User[]
+  schoolYears                  SchoolYear[]
+  gradeLevels                  GradeLevel[]
+  classes                      Class[]
+  subjects                     Subject[]
+  ethnicities                  Ethnicity[]
+  religions                    Religion[]
+  conductLevels                ConductLevel[]
+  academicPerformanceLevels    AcademicPerformanceLevel[]
+  classrooms                   Classroom[]
+  periodConfigs                PeriodConfig[]
+  gradingConfigs               GradingConfig[]
+  students                     Student[]
+  teachers                     Teacher[]
+  classSubjectAssignments      ClassSubjectAssignment[]
+  gradeRecords                 GradeRecord[]
+  attendanceRecords            AttendanceRecord[]
+  studentConducts              StudentConduct[]
+  studentAcademicPerformances  StudentAcademicPerformance[]
+  promotionDecisions           PromotionDecision[]
+  timetableEntries             TimetableEntry[]
+  importJobs                   ImportJob[]
+  auditLogs                    AuditLog[]
+  parentContacts               ParentContact[]
+  studentEnrollments           StudentEnrollment[]
+  studentStatusHistories       StudentStatusHistory[]
+  teacherQualifications        TeacherQualification[]
+  teacherWorkHistories         TeacherWorkHistory[]
+
+  @@map("schools")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  module      String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model Role {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  isSystem  Boolean  @default(true) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  schoolId     String?    @map("school_id")
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  fullName     String     @map("full_name")
+  isActive     Boolean    @default(true) @map("is_active")
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  deletedAt    DateTime?  @map("deleted_at")
+
+  school    School?    @relation(fields: [schoolId], references: [id])
+  userRoles UserRole[]
+  teacher   Teacher?
+  auditLogs AuditLog[]
+  refreshTokens RefreshToken[]
+
+  @@index([schoolId])
+  @@map("users")
+}
+
+model UserRole {
+  userId String @map("user_id")
+  roleId String @map("role_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  schoolId   String?     @map("school_id")
+  userId     String      @map("user_id")
+  action     AuditAction
+  entityType String      @map("entity_type")
+  entityId   String?     @map("entity_id")
+  oldValue   Json?       @map("old_value")
+  newValue   Json?       @map("new_value")
+  ipAddress  String?     @map("ip_address")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  school School? @relation(fields: [schoolId], references: [id])
+  user   User    @relation(fields: [userId], references: [id])
+
+  @@index([schoolId, entityType, entityId])
+  @@map("audit_logs")
+}
+
+// ─── Catalog ─────────────────────────────────────────────────────────────────
+
+model SchoolYear {
+  id        String    @id @default(uuid())
+  schoolId  String    @map("school_id")
+  name      String
+  startDate DateTime  @map("start_date") @db.Date
+  endDate   DateTime  @map("end_date") @db.Date
+  isCurrent Boolean   @default(false) @map("is_current")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  school                  School                   @relation(fields: [schoolId], references: [id])
+  semesters               Semester[]
+  classes                 Class[]
+  classSubjectAssignments ClassSubjectAssignment[]
+  studentEnrollments      StudentEnrollment[]
+  studentStatusHistories  StudentStatusHistory[]
+  gradeRecords            GradeRecord[]
+  timetableEntries        TimetableEntry[]
+  studentConducts         StudentConduct[]
+  studentAcademicPerfs    StudentAcademicPerformance[]
+  promotionDecisions      PromotionDecision[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("school_years")
+}
+
+model Semester {
+  id           String    @id @default(uuid())
+  schoolId     String    @map("school_id")
+  schoolYearId String    @map("school_year_id")
+  name         String
+  orderIndex   Int       @map("order_index")
+  startDate    DateTime  @map("start_date") @db.Date
+  endDate      DateTime  @map("end_date") @db.Date
+  isCurrent    Boolean   @default(false) @map("is_current")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  schoolYear              SchoolYear               @relation(fields: [schoolYearId], references: [id])
+  classSubjectAssignments ClassSubjectAssignment[]
+  gradeRecords            GradeRecord[]
+  timetableEntries        TimetableEntry[]
+  studentConducts         StudentConduct[]
+  studentAcademicPerfs    StudentAcademicPerformance[]
+
+  @@unique([schoolYearId, orderIndex])
+  @@index([schoolId])
+  @@map("semesters")
+}
+
+model GradeLevel {
+  id           String      @id @default(uuid())
+  schoolId     String      @map("school_id")
+  name         String
+  gradeNumber  Int         @map("grade_number")
+  schoolLevel  SchoolLevel @map("school_level")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  deletedAt    DateTime?   @map("deleted_at")
+
+  school              School               @relation(fields: [schoolId], references: [id])
+  classes             Class[]
+  subjectGradeLevels  SubjectGradeLevel[]
+  studentEnrollments  StudentEnrollment[]
+
+  @@unique([schoolId, gradeNumber])
+  @@index([schoolId])
+  @@map("grade_levels")
+}
+
+model Class {
+  id                 String    @id @default(uuid())
+  schoolId           String    @map("school_id")
+  schoolYearId       String    @map("school_year_id")
+  gradeLevelId       String    @map("grade_level_id")
+  name               String
+  homeroomTeacherId  String?   @map("homeroom_teacher_id")
+  maxCapacity        Int       @default(45) @map("max_capacity")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime? @map("deleted_at")
+
+  school                  School                   @relation(fields: [schoolId], references: [id])
+  schoolYear              SchoolYear               @relation(fields: [schoolYearId], references: [id])
+  gradeLevel              GradeLevel               @relation(fields: [gradeLevelId], references: [id])
+  homeroomTeacher         Teacher?                 @relation("HomeroomClasses", fields: [homeroomTeacherId], references: [id])
+  studentEnrollments      StudentEnrollment[]
+  classSubjectAssignments ClassSubjectAssignment[]
+  gradeRecords            GradeRecord[]
+  attendanceRecords       AttendanceRecord[]
+  timetableEntries        TimetableEntry[]
+  statusHistoryFrom       StudentStatusHistory[]   @relation("FromClass")
+  statusHistoryTo         StudentStatusHistory[]   @relation("ToClass")
+
+  @@unique([schoolId, schoolYearId, name])
+  @@index([schoolId])
+  @@map("classes")
+}
+
+model Subject {
+  id        String    @id @default(uuid())
+  schoolId  String    @map("school_id")
+  code      String
+  name      String
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  school                  School                   @relation(fields: [schoolId], references: [id])
+  subjectGradeLevels      SubjectGradeLevel[]
+  classSubjectAssignments ClassSubjectAssignment[]
+  gradeRecords            GradeRecord[]
+  timetableEntries        TimetableEntry[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("subjects")
+}
+
+model SubjectGradeLevel {
+  subjectId    String @map("subject_id")
+  gradeLevelId String @map("grade_level_id")
+
+  subject    Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  gradeLevel GradeLevel @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade)
+
+  @@id([subjectId, gradeLevelId])
+  @@map("subject_grade_levels")
+}
+
+model Ethnicity {
+  id        String    @id @default(uuid())
+  schoolId  String    @map("school_id")
+  code      String
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  school   School    @relation(fields: [schoolId], references: [id])
+  students Student[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("ethnicities")
+}
+
+model Religion {
+  id        String    @id @default(uuid())
+  schoolId  String    @map("school_id")
+  code      String
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  school   School    @relation(fields: [schoolId], references: [id])
+  students Student[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("religions")
+}
+
+model ConductLevel {
+  id         String    @id @default(uuid())
+  schoolId   String    @map("school_id")
+  code       String
+  name       String
+  orderIndex Int       @map("order_index")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  school          School           @relation(fields: [schoolId], references: [id])
+  studentConducts StudentConduct[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("conduct_levels")
+}
+
+model AcademicPerformanceLevel {
+  id         String    @id @default(uuid())
+  schoolId   String    @map("school_id")
+  code       String
+  name       String
+  orderIndex Int       @map("order_index")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  school                      School                       @relation(fields: [schoolId], references: [id])
+  studentAcademicPerformances StudentAcademicPerformance[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("academic_performance_levels")
+}
+
+model Classroom {
+  id        String    @id @default(uuid())
+  schoolId  String    @map("school_id")
+  code      String
+  name      String
+  capacity  Int       @default(45)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  school           School           @relation(fields: [schoolId], references: [id])
+  timetableEntries TimetableEntry[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("classrooms")
+}
+
+model PeriodConfig {
+  id           String        @id @default(uuid())
+  schoolId     String        @map("school_id")
+  periodNumber Int           @map("period_number")
+  startTime    String        @map("start_time")
+  endTime      String        @map("end_time")
+  session      PeriodSession
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  deletedAt    DateTime?     @map("deleted_at")
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, periodNumber])
+  @@index([schoolId])
+  @@map("period_configs")
+}
+
+model GradingConfig {
+  id             String      @id @default(uuid())
+  schoolId       String      @map("school_id")
+  schoolLevel    SchoolLevel @map("school_level")
+  regularWeight  Int         @default(1) @map("regular_weight")
+  midtermWeight  Int         @default(2) @map("midterm_weight")
+  finalWeight    Int         @default(3) @map("final_weight")
+  minPassScore   Decimal     @default(5.0) @map("min_pass_score") @db.Decimal(4, 1)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  deletedAt      DateTime?   @map("deleted_at")
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, schoolLevel])
+  @@index([schoolId])
+  @@map("grading_configs")
+}
+
+// ─── Student ─────────────────────────────────────────────────────────────────
+
+model Student {
+  id          String        @id @default(uuid())
+  schoolId    String        @map("school_id")
+  studentCode String        @map("student_code")
+  fullName    String        @map("full_name")
+  dateOfBirth DateTime      @map("date_of_birth") @db.Date
+  gender      Gender
+  ethnicityId String?       @map("ethnicity_id")
+  religionId  String?       @map("religion_id")
+  address     String?
+  placeOfBirth String?      @map("place_of_birth")
+  avatarUrl   String?       @map("avatar_url")
+  status      StudentStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  deletedAt   DateTime?     @map("deleted_at")
+
+  school                      School                       @relation(fields: [schoolId], references: [id])
+  ethnicity                   Ethnicity?                   @relation(fields: [ethnicityId], references: [id])
+  religion                    Religion?                    @relation(fields: [religionId], references: [id])
+  parentContacts              ParentContact[]
+  enrollments                 StudentEnrollment[]
+  statusHistories             StudentStatusHistory[]
+  gradeRecords                GradeRecord[]
+  attendanceRecords           AttendanceRecord[]
+  studentConducts             StudentConduct[]
+  studentAcademicPerformances StudentAcademicPerformance[]
+  promotionDecisions          PromotionDecision[]
+
+  @@unique([schoolId, studentCode])
+  @@index([schoolId])
+  @@map("students")
+}
+
+model ParentContact {
+  id           String             @id @default(uuid())
+  schoolId     String             @map("school_id")
+  studentId    String             @map("student_id")
+  fullName     String             @map("full_name")
+  relationship ParentRelationship
+  phone        String
+  email        String?
+  occupation   String?
+  isPrimary    Boolean            @default(false) @map("is_primary")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  deletedAt    DateTime?          @map("deleted_at")
+
+  school  School  @relation(fields: [schoolId], references: [id])
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, studentId])
+  @@map("parent_contacts")
+}
+
+model StudentEnrollment {
+  id             String           @id @default(uuid())
+  schoolId       String           @map("school_id")
+  studentId      String           @map("student_id")
+  schoolYearId   String           @map("school_year_id")
+  classId        String           @map("class_id")
+  gradeLevelId   String           @map("grade_level_id")
+  enrollmentDate DateTime         @map("enrollment_date") @db.Date
+  status         EnrollmentStatus @default(ACTIVE)
+  isCurrent      Boolean          @default(true) @map("is_current")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  deletedAt      DateTime?        @map("deleted_at")
+
+  school     School     @relation(fields: [schoolId], references: [id])
+  student    Student    @relation(fields: [studentId], references: [id])
+  schoolYear SchoolYear @relation(fields: [schoolYearId], references: [id])
+  class      Class      @relation(fields: [classId], references: [id])
+  gradeLevel GradeLevel @relation(fields: [gradeLevelId], references: [id])
+
+  @@unique([studentId, schoolYearId])
+  @@index([schoolId, isCurrent, classId])
+  @@map("student_enrollments")
+}
+
+model StudentStatusHistory {
+  id            String            @id @default(uuid())
+  schoolId      String            @map("school_id")
+  studentId     String            @map("student_id")
+  schoolYearId  String            @map("school_year_id")
+  fromClassId   String?           @map("from_class_id")
+  toClassId     String?           @map("to_class_id")
+  statusType    StatusHistoryType @map("status_type")
+  effectiveDate DateTime          @map("effective_date") @db.Date
+  reason        String?
+  note          String?
+  createdBy     String            @map("created_by")
+  createdAt     DateTime          @default(now()) @map("created_at")
+
+  school     School     @relation(fields: [schoolId], references: [id])
+  student    Student    @relation(fields: [studentId], references: [id])
+  schoolYear SchoolYear @relation(fields: [schoolYearId], references: [id])
+  fromClass  Class?     @relation("FromClass", fields: [fromClassId], references: [id])
+  toClass    Class?     @relation("ToClass", fields: [toClassId], references: [id])
+
+  @@index([schoolId, studentId])
+  @@map("student_status_histories")
+}
+
+// ─── Teacher ─────────────────────────────────────────────────────────────────
+
+model Teacher {
+  id          String        @id @default(uuid())
+  schoolId    String        @map("school_id")
+  userId      String?       @unique @map("user_id")
+  teacherCode String        @map("teacher_code")
+  fullName    String        @map("full_name")
+  dateOfBirth DateTime?     @map("date_of_birth") @db.Date
+  gender      Gender?
+  phone       String?
+  email       String?
+  address     String?
+  status      TeacherStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  deletedAt   DateTime?     @map("deleted_at")
+
+  school                  School                   @relation(fields: [schoolId], references: [id])
+  user                    User?                    @relation(fields: [userId], references: [id])
+  homeroomClasses         Class[]                  @relation("HomeroomClasses")
+  qualifications          TeacherQualification[]
+  workHistories           TeacherWorkHistory[]
+  classSubjectAssignments ClassSubjectAssignment[]
+  timetableEntries        TimetableEntry[]
+
+  @@unique([schoolId, teacherCode])
+  @@index([schoolId])
+  @@map("teachers")
+}
+
+model TeacherQualification {
+  id              String    @id @default(uuid())
+  schoolId        String    @map("school_id")
+  teacherId       String    @map("teacher_id")
+  degreeName      String    @map("degree_name")
+  major           String?
+  institution     String?
+  graduationYear  Int?      @map("graduation_year")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  school  School  @relation(fields: [schoolId], references: [id])
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, teacherId])
+  @@map("teacher_qualifications")
+}
+
+model TeacherWorkHistory {
+  id           String    @id @default(uuid())
+  schoolId     String    @map("school_id")
+  teacherId    String    @map("teacher_id")
+  organization String
+  position     String?
+  startDate    DateTime  @map("start_date") @db.Date
+  endDate      DateTime? @map("end_date") @db.Date
+  note         String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  school  School  @relation(fields: [schoolId], references: [id])
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, teacherId])
+  @@map("teacher_work_histories")
+}
+
+model ClassSubjectAssignment {
+  id           String    @id @default(uuid())
+  schoolId     String    @map("school_id")
+  schoolYearId String    @map("school_year_id")
+  classId      String    @map("class_id")
+  subjectId    String    @map("subject_id")
+  teacherId    String    @map("teacher_id")
+  semesterId   String?   @map("semester_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  school     School     @relation(fields: [schoolId], references: [id])
+  schoolYear SchoolYear @relation(fields: [schoolYearId], references: [id])
+  class      Class      @relation(fields: [classId], references: [id])
+  subject    Subject    @relation(fields: [subjectId], references: [id])
+  teacher    Teacher    @relation(fields: [teacherId], references: [id])
+  semester   Semester?  @relation(fields: [semesterId], references: [id])
+
+  @@unique([schoolId, schoolYearId, classId, subjectId, semesterId])
+  @@index([schoolId, teacherId])
+  @@map("class_subject_assignments")
+}
+
+// ─── Academic ────────────────────────────────────────────────────────────────
+
+model GradeRecord {
+  id           String    @id @default(uuid())
+  schoolId     String    @map("school_id")
+  schoolYearId String    @map("school_year_id")
+  semesterId   String    @map("semester_id")
+  classId      String    @map("class_id")
+  subjectId    String    @map("subject_id")
+  studentId    String    @map("student_id")
+  scoreType    ScoreType @map("score_type")
+  scoreIndex   Int?      @map("score_index")
+  scoreValue   Decimal?  @map("score_value") @db.Decimal(4, 1)
+  comment      String?
+  enteredBy    String    @map("entered_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  school     School     @relation(fields: [schoolId], references: [id])
+  schoolYear SchoolYear @relation(fields: [schoolYearId], references: [id])
+  semester   Semester   @relation(fields: [semesterId], references: [id])
+  class      Class      @relation(fields: [classId], references: [id])
+  subject    Subject    @relation(fields: [subjectId], references: [id])
+  student    Student    @relation(fields: [studentId], references: [id])
+
+  @@unique([schoolId, semesterId, classId, subjectId, studentId, scoreType, scoreIndex])
+  @@index([schoolId, semesterId, classId, subjectId])
+  @@map("grade_records")
+}
+
+model AttendanceRecord {
+  id               String           @id @default(uuid())
+  schoolId         String           @map("school_id")
+  attendanceDate   DateTime         @map("attendance_date") @db.Date
+  timetableEntryId String           @map("timetable_entry_id")
+  classId          String           @map("class_id")
+  studentId        String           @map("student_id")
+  status           AttendanceStatus
+  note             String?
+  recordedBy       String           @map("recorded_by")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  deletedAt        DateTime?        @map("deleted_at")
+
+  school         School         @relation(fields: [schoolId], references: [id])
+  timetableEntry TimetableEntry @relation(fields: [timetableEntryId], references: [id])
+  class          Class          @relation(fields: [classId], references: [id])
+  student        Student        @relation(fields: [studentId], references: [id])
+
+  @@unique([timetableEntryId, studentId, attendanceDate])
+  @@index([schoolId, attendanceDate, classId])
+  @@map("attendance_records")
+}
+
+model StudentConduct {
+  id              String    @id @default(uuid())
+  schoolId        String    @map("school_id")
+  studentId       String    @map("student_id")
+  schoolYearId    String    @map("school_year_id")
+  semesterId      String?   @map("semester_id")
+  conductLevelId  String    @map("conduct_level_id")
+  note            String?
+  assessedBy      String    @map("assessed_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  school       School       @relation(fields: [schoolId], references: [id])
+  student      Student      @relation(fields: [studentId], references: [id])
+  schoolYear   SchoolYear   @relation(fields: [schoolYearId], references: [id])
+  semester     Semester?    @relation(fields: [semesterId], references: [id])
+  conductLevel ConductLevel @relation(fields: [conductLevelId], references: [id])
+
+  @@index([schoolId, studentId, schoolYearId])
+  @@map("student_conducts")
+}
+
+model StudentAcademicPerformance {
+  id                         String    @id @default(uuid())
+  schoolId                   String    @map("school_id")
+  studentId                  String    @map("student_id")
+  schoolYearId               String    @map("school_year_id")
+  semesterId                 String?   @map("semester_id")
+  academicPerformanceLevelId String    @map("academic_performance_level_id")
+  note                       String?
+  assessedBy                 String    @map("assessed_by")
+  createdAt                  DateTime  @default(now()) @map("created_at")
+  updatedAt                  DateTime  @updatedAt @map("updated_at")
+  deletedAt                  DateTime? @map("deleted_at")
+
+  school                     School                   @relation(fields: [schoolId], references: [id])
+  student                    Student                  @relation(fields: [studentId], references: [id])
+  schoolYear                 SchoolYear               @relation(fields: [schoolYearId], references: [id])
+  semester                   Semester?                @relation(fields: [semesterId], references: [id])
+  academicPerformanceLevel   AcademicPerformanceLevel @relation(fields: [academicPerformanceLevelId], references: [id])
+
+  @@index([schoolId, studentId, schoolYearId])
+  @@map("student_academic_performances")
+}
+
+model PromotionDecision {
+  id           String            @id @default(uuid())
+  schoolId     String            @map("school_id")
+  studentId    String            @map("student_id")
+  schoolYearId String            @map("school_year_id")
+  decision     PromotionDecisionType @map("decision")
+  note         String?
+  decidedBy    String            @map("decided_by")
+  decidedAt    DateTime          @default(now()) @map("decided_at")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  deletedAt    DateTime?         @map("deleted_at")
+
+  school     School     @relation(fields: [schoolId], references: [id])
+  student    Student    @relation(fields: [studentId], references: [id])
+  schoolYear SchoolYear @relation(fields: [schoolYearId], references: [id])
+
+  @@unique([studentId, schoolYearId])
+  @@index([schoolId])
+  @@map("promotion_decisions")
+}
+
+// ─── Timetable ───────────────────────────────────────────────────────────────
+
+model TimetableEntry {
+  id           String    @id @default(uuid())
+  schoolId     String    @map("school_id")
+  schoolYearId String    @map("school_year_id")
+  semesterId   String    @map("semester_id")
+  dayOfWeek    Int       @map("day_of_week")
+  periodNumber Int       @map("period_number")
+  classId      String    @map("class_id")
+  subjectId    String    @map("subject_id")
+  teacherId    String    @map("teacher_id")
+  classroomId  String?   @map("classroom_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  school            School             @relation(fields: [schoolId], references: [id])
+  schoolYear        SchoolYear         @relation(fields: [schoolYearId], references: [id])
+  semester          Semester           @relation(fields: [semesterId], references: [id])
+  class             Class              @relation(fields: [classId], references: [id])
+  subject           Subject            @relation(fields: [subjectId], references: [id])
+  teacher           Teacher            @relation(fields: [teacherId], references: [id])
+  classroom         Classroom?         @relation(fields: [classroomId], references: [id])
+  attendanceRecords AttendanceRecord[]
+
+  @@unique([schoolId, semesterId, dayOfWeek, periodNumber, classId])
+  @@index([schoolId, semesterId, classId])
+  @@index([schoolId, semesterId, teacherId])
+  @@map("timetable_entries")
+}
+
+// ─── Import ──────────────────────────────────────────────────────────────────
+
+model ImportJob {
+  id           String          @id @default(uuid())
+  schoolId     String          @map("school_id")
+  userId       String          @map("user_id")
+  type         ImportType
+  fileUrl      String          @map("file_url")
+  status       ImportJobStatus @default(PENDING)
+  totalRows    Int             @default(0) @map("total_rows")
+  successRows  Int             @default(0) @map("success_rows")
+  errorRows    Int             @default(0) @map("error_rows")
+  errorDetails Json?           @map("error_details")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  completedAt  DateTime?       @map("completed_at")
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@index([schoolId])
+  @@map("import_jobs")
+}
